@@ -1,2 +1,38 @@
 # channel-chakra-puzzle
-Chakra Puzzle channel: config, content and scheduled render + publish workflows
+
+[@ChakraPuzzle](https://youtube.com/@ChakraPuzzle): a spinning odd-one-out puzzle three times a day (06:30, 08:30 and
+19:30 IST). Rendered with the private `video-core` engine and the `style-neon-arcade` style, at the refs pinned in
+`versions.json`.
+
+**Status: `legacy` (pilot, dry only).** [Winplaybox/Remotion](https://github.com/Winplaybox/Remotion) still publishes
+this channel. This repo renders and checks the same posts but has no upload code. It moves to `shadow`/`live` in
+[ecosystem-hub](https://github.com/winplaybox-YT/ecosystem-hub) only after parity and a 7-day shadow run pass.
+
+| File | What |
+|---|---|
+| `src/channel.ts` | Titles, descriptions, tags, captions, answer comment, quiz key, render props and voice lines for post n |
+| `src/schedule.ts` | Post n ↔ date + slot, publish time, due window |
+| `src/looks.ts` | Look rotation from 2026-11-22 (hue-safe for colour puzzles) |
+| `src/qa.ts` | Pre-publish checks: YouTube metadata limits, codec, 1080x1920, duration |
+| `tests/golden/posts.json` | What the live repo produced for posts 1-60 (`Winplaybox/Remotion@086e147`) |
+| `tests/golden/frames/` | 12 frames of posts 1/7/15/30 rendered by the live engine |
+
+## Workflows
+
+| Workflow | When | Secrets | What |
+|---|---|---|---|
+| `ci.yml` | PR, push | none | Schedule, looks and QA tests (no private code) |
+| `verify.yml` | daily, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Typecheck, lint, full parity for posts 1-60 |
+| `golden.yml` | weekly, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Golden frames, SSIM ≥ 0.98 |
+| `publish.yml` | hourly, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Renders + QAs the slots due in 30-90 min. Fails unless `PUBLISH_MODE=dry` |
+
+Logs are public: the private-code steps print only pass/fail. Reproduce failures locally.
+
+## Local
+
+```sh
+npm ci && npm run private   # packs ../video-core and ../style-neon-arcade
+npm run check               # typecheck, lint, parity 1-60
+./scripts/golden.sh         # golden frames
+npx tsx scripts/post.ts --n 70
+```

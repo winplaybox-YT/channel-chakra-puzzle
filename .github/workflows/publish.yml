@@ -1,0 +1,73 @@
+name: publish
+# Hourly: renders + QAs the slots due in 30-90 min. Dry only (no upload code yet); Winplaybox/Remotion keeps publishing
+# this channel until it passes shadow. Manual run: pick a post number.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+    inputs:
+      n: { description: "Post number (empty = whatever is due)", required: false }
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.due.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: due
+        run: |
+          if [ -n "$N" ]; then echo "matrix={\"include\":[{\"n\":$N}]}" >> "$GITHUB_OUTPUT"; else echo "matrix=$(npm run -s due)" >> "$GITHUB_OUTPUT"; fi
+        env:
+          N: ${{ inputs.n }}
+  post:
+    needs: plan
+    if: needs.plan.outputs.matrix != '{"include":[]}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PUBLISH_MODE: ${{ vars.PUBLISH_MODE || 'dry' }}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - id: v
+        run: |
+          echo "core=$(jq -r '.["video-core"]' versions.json)" >> "$GITHUB_OUTPUT"
+          echo "style=$(jq -r '.["style-neon-arcade"]' versions.json)" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - uses: winplaybox-YT/video-actions/private-package@17c7155922930bc35adce633e2d0c17663d7645a
+        id: core
+        with: { repo: winplaybox-YT/video-core, ref: "${{ steps.v.outputs.core }}", token: "${{ secrets.WINPLAYBOX_PRIVATE_TOKEN }}" }
+      - name: Build style against the pinned core
+        run: |
+          git -c advice.detachedHead=false clone -q --no-checkout "https://x-access-token:${TOKEN}@github.com/winplaybox-YT/style-neon-arcade.git" .private/style
+          cd .private/style && git checkout -q "${{ steps.v.outputs.style }}" && npm ci --no-audit --no-fund --silent
+          npm install --no-save --no-audit --no-fund --silent "${{ steps.core.outputs.tarball }}" && npm run build >/dev/null
+          echo "STYLE_TGZ=$RUNNER_TEMP/$(npm pack --silent --pack-destination "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE" && rm -rf .private
+        env:
+          TOKEN: ${{ secrets.WINPLAYBOX_PRIVATE_TOKEN }}
+      - run: |
+          npm install --no-save --no-audit --no-fund --silent "${{ steps.core.outputs.tarball }}" "$STYLE_TGZ"
+          npx video-core-assets public >/dev/null
+      - run: npx tsx scripts/post.ts --n "${{ matrix.n }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: post-${{ matrix.n }}
+          path: |
+            output/*.mp4
+            output/*.json
+          retention-days: 7

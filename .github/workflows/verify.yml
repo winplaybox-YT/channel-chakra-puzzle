@@ -1,0 +1,37 @@
+name: verify
+# Full parity (posts 1-60) with the private packages at the refs in versions.json. Trusted triggers only.
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - id: v
+        run: |
+          echo "core=$(jq -r '.["video-core"]' versions.json)" >> "$GITHUB_OUTPUT"
+          echo "style=$(jq -r '.["style-neon-arcade"]' versions.json)" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - uses: winplaybox-YT/video-actions/private-package@17c7155922930bc35adce633e2d0c17663d7645a
+        id: core
+        with: { repo: winplaybox-YT/video-core, ref: "${{ steps.v.outputs.core }}", token: "${{ secrets.WINPLAYBOX_PRIVATE_TOKEN }}" }
+      - name: Build style against the pinned core
+        run: |
+          git -c advice.detachedHead=false clone -q --no-checkout "https://x-access-token:${TOKEN}@github.com/winplaybox-YT/style-neon-arcade.git" .private/style
+          cd .private/style && git checkout -q "${{ steps.v.outputs.style }}" && npm ci --no-audit --no-fund --silent
+          npm install --no-save --no-audit --no-fund --silent "${{ steps.core.outputs.tarball }}" && npm run build >/dev/null
+          echo "STYLE_TGZ=$RUNNER_TEMP/$(npm pack --silent --pack-destination "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE" && rm -rf .private
+        env:
+          TOKEN: ${{ secrets.WINPLAYBOX_PRIVATE_TOKEN }}
+      - run: |
+          npm install --no-save --no-audit --no-fund --silent "${{ steps.core.outputs.tarball }}" "$STYLE_TGZ"
+          npx video-core-assets public >/dev/null
+      - run: npm run check > /dev/null 2>&1 && echo "✓ typecheck, lint, parity 1-60" || { echo "✗ npm run check failed; reproduce locally"; exit 1; }
