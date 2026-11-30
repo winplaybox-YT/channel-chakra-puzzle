@@ -1,0 +1,36 @@
+{
+  "name": "channel-chakra-puzzle",
+  "private": true,
+  "description": "Chakra Puzzle (@ChakraPuzzle): schedule, metadata and dry-run publishing on video-core + style-neon-arcade",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20.0.0" },
+  "scripts": {
+    "private": "bash scripts/install-private.sh",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.ts\" \"tests/**/*.ts\" --max-warnings 0",
+    "test": "jest --runInBand",
+    "test:public": "jest --runInBand tests/schedule.test.ts",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "due": "tsx scripts/due.ts",
+    "post": "tsx scripts/post.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.257",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.257",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "@types/jest": "29.5.14",
+    "@types/node": "22.9.0",
+    "@types/react": "18.3.12",
+    "@typescript-eslint/eslint-plugin": "8.15.0",
+    "@typescript-eslint/parser": "8.15.0",
+    "eslint": "9.15.0",
+    "jest": "29.7.0",
+    "ts-jest": "29.2.5",
+    "tsx": "4.19.2",
+    "typescript": "5.6.3"
+  }
+}
