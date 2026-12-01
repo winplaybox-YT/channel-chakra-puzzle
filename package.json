@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.ts\" \"tests/**/*.ts\" --max-warnings 0",
     "test": "jest --runInBand",
-    "test:public": "jest --runInBand tests/schedule.test.ts tests/voice.test.ts",
+    "test:public": "jest --runInBand tests/schedule.test.ts tests/voice.test.ts tests/shadow.test.ts",
     "check": "npm run typecheck && npm run lint && npm test",
     "due": "tsx scripts/due.ts",
     "post": "tsx scripts/post.ts"
