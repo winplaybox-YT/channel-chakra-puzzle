@@ -11,12 +11,14 @@ test("a post passes only when every field matches and every frame is >= 0.98 SSI
 });
 
 test("the streak counts consecutive passing days and resets on a gap or a failure", () => {
-  const day = (date: string, pass: boolean): DayResult => dayResult(date, "sha", [{ n: 1, slot: 0, differs: pass ? [] : ["meta"], ssim: [1], pass }]);
+  const day = (date: string, pass: boolean): DayResult => dayResult(date, date, "sha", [{ n: 1, slot: 0, differs: pass ? [] : ["meta"], ssim: [1], pass }]);
   const h: Record<string, DayResult> = {};
   for (let i = 1; i <= 9; i++) { const d = `2026-12-0${i}`; h[d] = day(d, i !== 2); }
   expect(streak(h, "2026-12-09")).toBe(SHADOW_DAYS);
   expect(streak(h, "2026-12-02")).toBe(0);
   delete h["2026-12-05"];
   expect(streak(h, "2026-12-09")).toBe(4);
-  expect(dayResult("2026-12-10", "sha", []).pass).toBe(false);
+  h["2026-12-05"] = { ...day("2026-12-05", true), ranOn: "2026-12-09" };
+  expect(streak(h, "2026-12-09")).toBe(4);
+  expect(dayResult("2026-12-10", "2026-12-10", "sha", []).pass).toBe(false);
 });
