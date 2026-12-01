@@ -28,3 +28,9 @@ export function streak(history: Record<string, DayResult>, today: string): numbe
   for (let d = today; history[d]?.pass && history[d]?.ranOn === d; d = prevDay(d)) n++;
   return n;
 }
+
+/** A backfill (ranOn after its date) never replaces the result checked on the day itself. */
+export function mergeDay(history: Record<string, DayResult>, day: DayResult): Record<string, DayResult> {
+  const old = history[day.date];
+  return old && old.ranOn === old.date && day.ranOn !== day.date ? history : { ...history, [day.date]: day };
+}

@@ -12,7 +12,7 @@ import { MASTER_VIDEO } from "@winplaybox/video-core/core";
 import { oddOrbitDuration } from "@winplaybox/style-neon-arcade";
 import { answer, meta, resolve, voice } from "../src/channel";
 import { postNumber, SLOTS, todayIST } from "../src/schedule";
-import { comparePost, dayResult, streak, SHADOW_DAYS, type DayResult, type PostCheck, type Snapshot } from "../src/shadow";
+import { comparePost, dayResult, mergeDay, streak, SHADOW_DAYS, type DayResult, type PostCheck, type Snapshot } from "../src/shadow";
 
 const args = process.argv.slice(2);
 const arg = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -59,8 +59,8 @@ const posts = SLOTS.map((_s, slot) => check(slot));
 
 const day = dayResult(date, todayIST(), liveSha, posts);
 fs.writeFileSync(path.join(out, "day.json"), JSON.stringify(day, null, 2));
-const history: Record<string, DayResult> = historyFile && fs.existsSync(historyFile) ? JSON.parse(fs.readFileSync(historyFile, "utf8")) : {};
-history[date] = day;
+let history: Record<string, DayResult> = historyFile && fs.existsSync(historyFile) ? JSON.parse(fs.readFileSync(historyFile, "utf8")) : {};
+history = mergeDay(history, day);
 if (historyFile) fs.writeFileSync(historyFile, JSON.stringify(history, null, 2));
 const s = streak(history, date);
 const lines = [
