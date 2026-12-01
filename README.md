@@ -26,6 +26,7 @@ this channel. This repo renders and checks the same posts but has no upload code
 | `verify.yml` | daily, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Typecheck, lint, full parity for posts 1-60 |
 | `golden.yml` | weekly, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Golden frames, SSIM ≥ 0.98 |
 | `publish.yml` | hourly, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Renders + QAs the slots due in 30-90 min. Fails unless `PUBLISH_MODE=dry` |
+| `shadow.yml` | daily 20:50 IST, manual | `WINPLAYBOX_PRIVATE_TOKEN` | 7-day side-by-side gate: today's 3 posts vs live Remotion `main` (meta, answer, props, voice, 3 frames SSIM ≥ 0.98). Streak saved in `shadow.json` on the `shadow` branch; 7 passing days in a row passes the gate |
 
 Logs are public: the private-code steps print only pass/fail. Reproduce failures locally.
 

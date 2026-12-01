@@ -1,0 +1,68 @@
+name: shadow
+# 7-day side-by-side gate: every evening, today's 3 posts from this repo must match the live Winplaybox/Remotion engine
+# (meta, answer, props, voice lines, and 3 frames at SSIM >= 0.98). Results go to the `shadow` branch (shadow.json);
+# 7 passing days in a row passes the gate. Read-only against Remotion, uploads nothing.
+on:
+  schedule:
+    - cron: "20 15 * * *"
+  workflow_dispatch:
+    inputs:
+      date: { description: "IST date YYYY-MM-DD (default today)", required: false }
+permissions:
+  contents: write
+concurrency: { group: shadow, cancel-in-progress: false }
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - id: v
+        run: |
+          echo "core=$(jq -r '.["video-core"]' versions.json)" >> "$GITHUB_OUTPUT"
+          echo "style=$(jq -r '.["style-neon-arcade"]' versions.json)" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - uses: winplaybox-YT/video-actions/private-package@17c7155922930bc35adce633e2d0c17663d7645a
+        id: core
+        with: { repo: winplaybox-YT/video-core, ref: "${{ steps.v.outputs.core }}", token: "${{ secrets.WINPLAYBOX_PRIVATE_TOKEN }}" }
+      - name: Build style against the pinned core
+        run: |
+          git -c advice.detachedHead=false clone -q --no-checkout "https://x-access-token:${TOKEN}@github.com/winplaybox-YT/style-neon-arcade.git" .private/style
+          cd .private/style && git checkout -q "${{ steps.v.outputs.style }}" && npm ci --no-audit --no-fund --silent
+          npm install --no-save --no-audit --no-fund --silent "${{ steps.core.outputs.tarball }}" && npm run build >/dev/null
+          echo "STYLE_TGZ=$RUNNER_TEMP/$(npm pack --silent --pack-destination "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE" && rm -rf .private
+        env:
+          TOKEN: ${{ secrets.WINPLAYBOX_PRIVATE_TOKEN }}
+      - run: |
+          npm install --no-save --no-audit --no-fund --silent "${{ steps.core.outputs.tarball }}" "$STYLE_TGZ"
+          npx video-core-assets public >/dev/null
+      - name: Live engine (Winplaybox/Remotion main, as it publishes today)
+        run: |
+          git clone -q --depth 1 https://github.com/Winplaybox/Remotion.git "$RUNNER_TEMP/live"
+          cd "$RUNNER_TEMP/live" && npm ci --no-audit --no-fund --silent
+          npx remotion bundle apps/studio/src/remotion/index.ts --out-dir "$RUNNER_TEMP/live-bundle" --log=error >/dev/null
+      - run: npx remotion bundle src/index.tsx --out-dir "$RUNNER_TEMP/bundle" --log=error >/dev/null
+      - name: Compare today
+        id: cmp
+        env:
+          LIVE_REPO_DIR: ${{ runner.temp }}/live
+          LIVE_BUNDLE: ${{ runner.temp }}/live-bundle
+          OUR_BUNDLE: ${{ runner.temp }}/bundle
+          DATE: ${{ inputs.date }}
+        run: |
+          git fetch -q origin +refs/heads/shadow:refs/remotes/origin/shadow && git show origin/shadow:shadow.json > shadow.json || echo '{}' > shadow.json
+          npx tsx scripts/shadow.ts ${DATE:+--date "$DATE"} --history shadow.json || echo "failed=1" >> "$GITHUB_OUTPUT"
+      - name: Save to the shadow branch
+        run: |
+          mv shadow.json "$RUNNER_TEMP/shadow.json"
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q origin/shadow 2>/dev/null || git checkout -q --orphan shadow-new
+          git rm -rq --cached . 2>/dev/null || true
+          cp "$RUNNER_TEMP/shadow.json" shadow.json && git add shadow.json
+          git commit -qm "shadow: ${{ inputs.date || 'today' }}" && git push -q origin HEAD:refs/heads/shadow
+      - if: steps.cmp.outputs.failed == '1'
+        run: exit 1
