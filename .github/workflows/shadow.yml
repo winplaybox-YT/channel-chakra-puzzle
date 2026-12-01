@@ -84,7 +84,7 @@ jobs:
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git fetch -q origin +refs/heads/shadow:refs/remotes/origin/shadow; then git checkout -q origin/shadow; else git checkout -q --orphan shadow-new && git rm -rq --cached .; fi
           [ -f shadow.json ] || echo '{}' > shadow.json
-          jq -S --slurpfile d "$RUNNER_TEMP/day/day.json" '.[$d[0].date] = $d[0]' shadow.json > "$RUNNER_TEMP/shadow.json" && cp "$RUNNER_TEMP/shadow.json" shadow.json
+          jq -S --slurpfile d "$RUNNER_TEMP/day/day.json" 'if (.[$d[0].date].ranOn == $d[0].date and $d[0].ranOn != $d[0].date) then . else .[$d[0].date] = $d[0] end' shadow.json > "$RUNNER_TEMP/shadow.json" && cp "$RUNNER_TEMP/shadow.json" shadow.json
           git add shadow.json
           if git diff --cached --quiet; then echo "shadow.json unchanged"; exit 0; fi
           git commit -qm "shadow: $(jq -r .date "$RUNNER_TEMP/day/day.json")" && git push -q origin HEAD:refs/heads/shadow

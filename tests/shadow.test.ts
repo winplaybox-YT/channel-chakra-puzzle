@@ -1,4 +1,4 @@
-import { comparePost, dayResult, streak, SHADOW_DAYS, type DayResult, type Snapshot } from "../src/shadow";
+import { comparePost, dayResult, mergeDay, streak, SHADOW_DAYS, type DayResult, type Snapshot } from "../src/shadow";
 
 // No private packages here, so this file also runs on pull requests.
 const snap = (title: string): Snapshot => ({ meta: { title, tags: ["a"] }, answer: "x", props: { n: 1 }, voice: [] });
@@ -21,4 +21,13 @@ test("the streak counts consecutive passing days and resets on a gap or a failur
   h["2026-12-05"] = { ...day("2026-12-05", true), ranOn: "2026-12-09" };
   expect(streak(h, "2026-12-09")).toBe(4);
   expect(dayResult("2026-12-10", "2026-12-10", "sha", []).pass).toBe(false);
+});
+
+test("a backfill never replaces the result checked on the day itself", () => {
+  const onDay = dayResult("2026-12-01", "2026-12-01", "a", [{ n: 70, slot: 0, differs: [], ssim: [1], pass: true }]);
+  const late = dayResult("2026-12-01", "2026-12-03", "b", [{ n: 70, slot: 0, differs: ["meta"], ssim: [1], pass: false }]);
+  expect(mergeDay({ "2026-12-01": onDay }, late)["2026-12-01"]).toBe(onDay);
+  expect(mergeDay({}, late)["2026-12-01"]).toBe(late);
+  const rerun = { ...onDay, liveSha: "c" };
+  expect(mergeDay({ "2026-12-01": onDay }, rerun)["2026-12-01"]).toBe(rerun);
 });
