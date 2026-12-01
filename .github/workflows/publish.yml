@@ -67,6 +67,12 @@ jobs:
         with: { python-version: "3.12" }
       - run: python -m pip install --quiet edge-tts==7.4.2
       - run: npx tsx scripts/post.ts --n "${{ matrix.n }}"
+      - name: Shared ledger (read-only, what an upload would do)
+        run: npx tsx scripts/ledger.ts --n "${{ matrix.n }}"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          LEDGER_OPTIONAL: ${{ secrets.SUPABASE_URL == '' && '1' || '0' }}
       - uses: actions/upload-artifact@v4
         with:
           name: post-${{ matrix.n }}
