@@ -9,15 +9,17 @@ on:
     inputs:
       date: { description: "IST date YYYY-MM-DD (default today)", required: false }
 permissions:
-  contents: write
+  contents: read
 concurrency: { group: shadow, cancel-in-progress: false }
 jobs:
-  day:
+  # Read-only: live Remotion code runs here (npm ci), so no write token is present.
+  compare:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - id: v
@@ -56,13 +58,33 @@ jobs:
         run: |
           git fetch -q origin +refs/heads/shadow:refs/remotes/origin/shadow && git show origin/shadow:shadow.json > shadow.json || echo '{}' > shadow.json
           npx tsx scripts/shadow.ts ${DATE:+--date "$DATE"} --history shadow.json || echo "failed=1" >> "$GITHUB_OUTPUT"
-      - name: Save to the shadow branch
-        run: |
-          mv shadow.json "$RUNNER_TEMP/shadow.json"
-          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q origin/shadow 2>/dev/null || git checkout -q --orphan shadow-new
-          git rm -rq --cached . 2>/dev/null || true
-          cp "$RUNNER_TEMP/shadow.json" shadow.json && git add shadow.json
-          git commit -qm "shadow: ${{ inputs.date || 'today' }}" && git push -q origin HEAD:refs/heads/shadow
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shadow-day, path: output/shadow/day.json, if-no-files-found: ignore, retention-days: 30 }
       - if: steps.cmp.outputs.failed == '1'
         run: exit 1
+  # Only job with write access: merges the day's result into shadow.json on the `shadow` branch. Runs no repo code.
+  save:
+    needs: compare
+    if: always() && needs.compare.result != 'cancelled' && needs.compare.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - id: dl
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: shadow-day
+          path: ${{ runner.temp }}/day
+      - if: steps.dl.outcome == 'success'
+        uses: actions/checkout@v4
+      - if: steps.dl.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin +refs/heads/shadow:refs/remotes/origin/shadow; then git checkout -q origin/shadow; else git checkout -q --orphan shadow-new && git rm -rq --cached .; fi
+          [ -f shadow.json ] || echo '{}' > shadow.json
+          jq -S --slurpfile d "$RUNNER_TEMP/day/day.json" '.[$d[0].date] = $d[0]' shadow.json > "$RUNNER_TEMP/shadow.json" && cp "$RUNNER_TEMP/shadow.json" shadow.json
+          git add shadow.json
+          if git diff --cached --quiet; then echo "shadow.json unchanged"; exit 0; fi
+          git commit -qm "shadow: $(jq -r .date "$RUNNER_TEMP/day/day.json")" && git push -q origin HEAD:refs/heads/shadow
