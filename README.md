@@ -14,6 +14,7 @@ this channel. This repo renders and checks the same posts but has no upload code
 | `src/schedule.ts` | Post n ↔ date + slot, publish time, due window |
 | `src/looks.ts` | Look rotation from 2026-11-22 (hue-safe for colour puzzles) |
 | `src/qa.ts` | Pre-publish checks: YouTube metadata limits, codec, 1080x1920, duration |
+| `src/voice.ts` + `scripts/voice.py` | Voice gate: Edge TTS clip per line (retried), no overlaps, last clip sped up ≤1.15x to fit, fails on a missing/silent clip or silent render |
 | `tests/golden/posts.json` | What the live repo produced for posts 1-60 (`Winplaybox/Remotion@086e147`) |
 | `tests/golden/frames/` | 12 frames of posts 1/7/15/30 rendered by the live engine |
 

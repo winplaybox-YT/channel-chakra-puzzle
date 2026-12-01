@@ -1,9 +1,9 @@
 /**
  * Renders and QAs one post: npx tsx scripts/post.ts --n 61 | --date 2026-11-28 --slot 0.
- * Dry only: there is no upload code here yet. The channel stays "legacy" in ecosystem-hub (Remotion publishes it)
+ * Voice: every line needs an audible clip (scripts/voice.py) or the post fails. Dry only: there is no upload code here yet. The channel stays "legacy" in ecosystem-hub (Remotion publishes it)
  * until parity and a 7-day shadow run pass.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { MASTER_VIDEO } from "@winplaybox/video-core/core";
@@ -11,6 +11,7 @@ import { oddOrbitDuration } from "@winplaybox/style-neon-arcade";
 import { answer, CHANNEL, meta, resolve, voice } from "../src/channel";
 import { dateOfPost, postNumber, slotOfPost, slotTimeISO } from "../src/schedule";
 import { qaMeta, qaVideo, type Probe } from "../src/qa";
+import { qaAudio, qaVoice, spaceCues, tempoToFit, VOICE, type Clip } from "../src/voice";
 
 const args = process.argv.slice(2);
 const arg = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -33,11 +34,45 @@ const propsFile = path.join(outDir, `${tag}.json`);
 fs.writeFileSync(propsFile, JSON.stringify(props, null, 2));
 fs.writeFileSync(path.join(outDir, `${tag}.meta.json`), JSON.stringify({ ...m, publishAt, channel: CHANNEL.id, n, answer: answer(n), voice: voice(n) }, null, 2));
 
+// Voice gate: every line must have an audible clip, or the post fails (never a silent video).
+const lines = voice(n);
+const audioDir = path.join("public", "audio", tag);
+const specFile = path.join(outDir, `${tag}.voice.json`);
+fs.writeFileSync(specFile, JSON.stringify(lines, null, 2));
+const py = process.env.PYTHON || "python3";
+try {
+  execFileSync(py, ["scripts/voice.py", "--spec", specFile, "--out", audioDir, "--voice", VOICE.edge, `--rate=${VOICE.rate}`], { stdio: "inherit" });
+} catch { /* qaVoice reports each missing clip */ }
+const meanDb = (f: string): number | null => {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", f, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+  const m = /mean_volume: (-?[\d.]+) dB/.exec(r.stderr ?? "");
+  return m ? Number(m[1]) : null;
+};
+const seconds = (f: string) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString().trim()) || 0;
+const measure = (): Clip[] => lines.filter((l) => fs.existsSync(path.join(audioDir, l.file))).map((l) => {
+  const f = path.join(audioDir, l.file);
+  return { file: l.file, at: l.at, dur: seconds(f), meanDb: meanDb(f) ?? -Infinity };
+});
+const videoSeconds = oddOrbitDuration(props) / MASTER_VIDEO.fps;
+let clips = measure();
+for (const [file, tempo] of tempoToFit(clips, videoSeconds)) {
+  const f = path.join(audioDir, file);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", f, "-af", `atempo=${tempo}`, "-ar", "48000", "-ac", "1", `${f}.tmp.wav`]);
+  fs.renameSync(`${f}.tmp.wav`, f);
+  console.log(`[voice] ${file} sped up x${tempo} to end inside the video`);
+}
+clips = measure();
+const voiceProblems = qaVoice(lines, clips, videoSeconds);
+(props as { voice?: unknown }).voice = spaceCues(clips).map((c) => ({ src: `audio/${tag}/${c.file}`, at: c.at }));
+fs.writeFileSync(propsFile, JSON.stringify(props, null, 2));
+console.log(`[voice] ${clips.length}/${lines.length} clips`);
+
 const video = path.join(outDir, `${tag}.mp4`);
-execFileSync("npx", ["remotion", "render", "src/index.tsx", CHANNEL.composition, video, `--props=${propsFile}`, "--muted", "--crf=23", "--log=error"], { stdio: "inherit" });
+execFileSync("npx", ["remotion", "render", "src/index.tsx", CHANNEL.composition, video, `--props=${propsFile}`, "--crf=23", "--log=error"], { stdio: "inherit" });
 
 const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "json", video]).toString()) as Probe;
-const problems = [...qaMeta(m), ...qaVideo(probe, { width: MASTER_VIDEO.width, height: MASTER_VIDEO.height, seconds: oddOrbitDuration(props) / MASTER_VIDEO.fps })];
+const audioCodecs = probe.streams.filter((s) => s.codec_type === "audio").map((s) => s.codec_name);
+const problems = [...qaMeta(m), ...qaVideo(probe, { width: MASTER_VIDEO.width, height: MASTER_VIDEO.height, seconds: videoSeconds }), ...voiceProblems, ...qaAudio(audioCodecs, meanDb(video))];
 const line = `${problems.length ? "✗" : "✓"} ${CHANNEL.id} #${n} ${date} slot ${slot} → ${publishAt} (dry, not uploaded): ${m.title}`;
 console.log(line);
 for (const p of problems) console.log(`  ✗ ${p}`);

@@ -63,6 +63,9 @@ jobs:
       - run: |
           npm install --no-save --no-audit --no-fund --silent "${{ steps.core.outputs.tarball }}" "$STYLE_TGZ"
           npx video-core-assets public >/dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install --quiet edge-tts==7.4.2
       - run: npx tsx scripts/post.ts --n "${{ matrix.n }}"
       - uses: actions/upload-artifact@v4
         with:
@@ -70,4 +73,5 @@ jobs:
           path: |
             output/*.mp4
             output/*.json
+            public/audio/
           retention-days: 7
