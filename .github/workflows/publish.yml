@@ -1,6 +1,6 @@
 name: publish
-# Hourly: renders + QAs the slots due in 30-90 min. Dry only (no upload code yet); Winplaybox/Remotion keeps publishing
-# this channel until it passes shadow. Manual run: pick a post number.
+# Hourly: dry renders slots due in 30-90 min; live renders and uploads slots due in 150-210 min after QA.
+# Live mode is enabled only after seven consecutive shadow passes. Manual run: pick a post number.
 on:
   schedule:
     - cron: "7 * * * *"
@@ -28,6 +28,7 @@ jobs:
           if [ -n "$N" ]; then echo "matrix={\"include\":[{\"n\":$N}]}" >> "$GITHUB_OUTPUT"; else echo "matrix=$(npm run -s due)" >> "$GITHUB_OUTPUT"; fi
         env:
           N: ${{ inputs.n }}
+          PUBLISH_MODE: ${{ vars.PUBLISH_MODE || 'dry' }}
   post:
     needs: plan
     if: needs.plan.outputs.matrix != '{"include":[]}'
@@ -69,12 +70,23 @@ jobs:
       - run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/post.ts --n "$N"'
         env: { N: "${{ matrix.n }}" }
       - name: Shared ledger (read-only, what an upload would do)
+        if: env.PUBLISH_MODE != 'live'
         run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/ledger.ts --n "$N"'
         env:
           N: ${{ matrix.n }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           LEDGER_OPTIONAL: ${{ secrets.SUPABASE_URL == '' && '1' || '0' }}
+      - name: Upload (live only)
+        if: env.PUBLISH_MODE == 'live'
+        run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/upload.ts --n "$N"'
+        env:
+          N: ${{ matrix.n }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          YT_TOKEN_CHAKRA_PUZZLE: ${{ secrets.YT_TOKEN_CHAKRA_PUZZLE }}
+          YT_TOKEN_CHAKRA_PUZZLE_CLIENT: ${{ secrets.YT_TOKEN_CHAKRA_PUZZLE_CLIENT }}
+          YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
       - uses: actions/upload-artifact@v4
         with:
           name: post-${{ matrix.n }}

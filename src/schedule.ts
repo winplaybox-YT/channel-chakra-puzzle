@@ -33,8 +33,8 @@ export function slotTimeISO(date: string, hhmm: string): string {
 
 export interface Slot { n: number; date: string; slot: number; publishAt: string }
 
-/** Slots starting 30 min to 30 + 60*hours min after `from` (top of the hour), like the live scripts/due.ts. */
-export function dueSlots(from: number, hours = 1): Slot[] {
+/** Slots from leadMinutes to leadMinutes + 60*hours min after `from` (top of the hour). */
+export function dueSlots(from: number, hours = 1, leadMinutes = 30): Slot[] {
   const out: Slot[] = [];
   for (const k of [-1, 0, 1]) {
     const date = todayIST(new Date(from + k * 86_400_000));
@@ -42,7 +42,7 @@ export function dueSlots(from: number, hours = 1): Slot[] {
     SLOTS.forEach((hhmm, slot) => {
       const publishAt = slotTimeISO(date, hhmm);
       const t = Date.parse(publishAt);
-      if (t >= from + 30 * 60_000 && t < from + (30 + hours * 60) * 60_000) out.push({ n: postNumber(date, slot), date, slot, publishAt });
+      if (t >= from + leadMinutes * 60_000 && t < from + (leadMinutes + hours * 60) * 60_000) out.push({ n: postNumber(date, slot), date, slot, publishAt });
     });
   }
   return out;
