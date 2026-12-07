@@ -4,9 +4,13 @@
 19:30 IST). Rendered with the private `video-core` engine and the `style-neon-arcade` style, at the refs pinned in
 `versions.json`.
 
-**Status: `legacy` (pilot, dry only).** [Winplaybox/Remotion](https://github.com/Winplaybox/Remotion) still publishes
-this channel. This repo renders and checks the same posts but has no upload code. It moves to `shadow`/`live` in
-[ecosystem-hub](https://github.com/winplaybox-YT/ecosystem-hub) only after parity and a 7-day shadow run pass.
+**Status: `shadow` (dry by default).** [Winplaybox/Remotion](https://github.com/Winplaybox/Remotion) keeps publishing
+this channel while this repo renders and compares the same posts. YouTube uploads are gated by `PUBLISH_MODE`; keep it
+`dry` until seven consecutive shadow passes, then switch to `live`. To roll back, set the repository/org variable
+`PUBLISH_MODE=dry`.
+
+Live uploads require `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `YT_TOKEN_CHAKRA_PUZZLE`, plus either
+`YT_TOKEN_CHAKRA_PUZZLE_CLIENT` or `YT_CLIENT_SECRET_JSON`. Social fan-out remains with Remotion.
 
 | File | What |
 |---|---|
@@ -25,7 +29,7 @@ this channel. This repo renders and checks the same posts but has no upload code
 | `ci.yml` | PR, push | none | Schedule, looks and QA tests (no private code) |
 | `verify.yml` | daily, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Typecheck, lint, full parity for posts 1-60 |
 | `golden.yml` | weekly, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Golden frames, SSIM ≥ 0.98 |
-| `publish.yml` | hourly, manual | `WINPLAYBOX_PRIVATE_TOKEN` | Renders + QAs the slots due in 30-90 min. Fails unless `PUBLISH_MODE=dry`. Then reads the shared Supabase ledger (`scripts/ledger.ts`, read-only) and logs whether an upload would skip the slot because live already posted it |
+| `publish.yml` | hourly, manual | `WINPLAYBOX_PRIVATE_TOKEN`; live also needs Supabase + YouTube secrets | Dry renders + QAs slots due in 30-90 min and reads the shared ledger. Live plans slots 150-210 min ahead, then uploads only after QA and records the YouTube id with social fan-out pending |
 | `shadow.yml` | daily 20:50 IST, manual | `WINPLAYBOX_PRIVATE_TOKEN` | 7-day side-by-side gate: today's 3 posts vs live Remotion `main` (meta, answer, props, voice, 3 frames SSIM ≥ 0.98). Compare job is read-only; a separate save job writes `shadow.json` on the `shadow` branch. 7 passing days in a row, each checked on its own day, pass the gate |
 
 Logs are public: the private-code steps print only pass/fail. Reproduce failures locally.
@@ -37,4 +41,5 @@ npm ci && npm run private   # packs ../video-core and ../style-neon-arcade
 npm run check               # typecheck, lint, parity 1-60
 ./scripts/golden.sh         # golden frames
 npx tsx scripts/post.ts --n 70
+PUBLISH_MODE=dry npx tsx scripts/upload.ts --n 70
 ```

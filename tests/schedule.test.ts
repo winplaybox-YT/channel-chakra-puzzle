@@ -17,10 +17,17 @@ describe("schedule parity with the live channel (posts 1-60)", () => {
   });
 });
 
-test("due window is 30-90 min ahead, like the live scripts/due.ts", () => {
+test("dry due window is 30-90 min ahead, like the live scripts/due.ts", () => {
   expect(dueSlots(Date.parse("2026-11-30T00:00:00Z"))).toEqual([{ n: 67, date: "2026-11-30", slot: 0, publishAt: "2026-11-30T01:00:00.000Z" }]);
   expect(dueSlots(Date.parse("2026-11-30T01:00:00Z"))).toEqual([]);
   expect(dueSlots(Date.parse("2026-11-07T00:00:00Z"))).toEqual([]);
+});
+
+test("live due window starts 150 min ahead and ends 210 min ahead", () => {
+  expect(dueSlots(Date.parse("2026-11-30T00:30:00Z"), 1, 150)).toEqual([
+    { n: 68, date: "2026-11-30", slot: 1, publishAt: "2026-11-30T03:00:00.000Z" },
+  ]);
+  expect(dueSlots(Date.parse("2026-11-29T23:30:00Z"), 1, 150)).toEqual([]);
 });
 
 test("comment guesses", () => {

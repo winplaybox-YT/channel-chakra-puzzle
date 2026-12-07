@@ -1,6 +1,6 @@
 /**
  * Shared publishing ledger: the same Supabase videobot.channel_posts rows Winplaybox/Remotion writes, so a slot is posted
- * once no matter which publisher runs it. Read-only here until the upload gate; `decide` is the rule upload will follow.
+ * once no matter which publisher runs it. The read client is shared with video-core; `decide` remains channel-specific.
  */
 export interface SlotKey { channel: string; date: string; slot: number }
 export interface LedgerRow extends SlotKey { n: number; status: "DONE" | "META_FAILED"; youtube_id?: string }
@@ -18,10 +18,8 @@ export function decide(n: number, row: LedgerRow | undefined): Decision {
 
 export async function ledgerStatus(items: SlotKey[], env = process.env): Promise<LedgerRow[]> {
   if (!items.length) return [];
-  const url = env.SUPABASE_URL!.replace(/\/$/, ""), key = env.SUPABASE_SERVICE_ROLE_KEY!;
-  const res = await fetch(`${url}/rest/v1/rpc/videobot_channel_posts_status`, {
-    method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ p_items: items })
-  });
-  if (!res.ok) throw new Error(`videobot_channel_posts_status: ${res.status}`);
-  return (await res.json()) as LedgerRow[];
+  const client = require("@winplaybox/video-core/publish") as {
+    ledgerStatus(items: SlotKey[], env?: NodeJS.ProcessEnv): Promise<LedgerRow[]>;
+  };
+  return client.ledgerStatus(items, env);
 }
