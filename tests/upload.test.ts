@@ -69,6 +69,25 @@ test("uploads a post and records its id with pending social fan-out", async () =
   }, liveEnv);
 });
 
+test("uploads the marathon under its own ledger channel and calendar", async () => {
+  const marathonLiveEnv = { ...liveEnv, LIVE_CHANNELS: "chakra-puzzle,chakra-marathon" };
+  await runUpload(["--channel", "chakra-marathon", "--n", "2"], marathonLiveEnv);
+  expect(uploadYouTube).toHaveBeenCalledWith(expect.objectContaining({
+    video: "output/marathon-002.mp4",
+    publishAt: "2026-11-13T13:00:00.000Z",
+    tokenJson: liveEnv.YT_TOKEN_CHAKRA_PUZZLE,
+  }));
+  expect(ledgerRecord).toHaveBeenCalledWith(expect.objectContaining({ channel: "chakra-marathon", date: "2026-11-13", slot: 0, n: 2 }), marathonLiveEnv);
+});
+
+test("blocks a shadow-only channel before reading or writing the ledger or uploading", async () => {
+  await expect(runUpload(["--channel", "chakra-marathon", "--n", "2"], liveEnv))
+    .rejects.toThrow("chakra-marathon is not in LIVE_CHANNELS (still in shadow)");
+  expect(ledgerStatus).not.toHaveBeenCalled();
+  expect(ledgerRecord).not.toHaveBeenCalled();
+  expect(uploadYouTube).not.toHaveBeenCalled();
+});
+
 test("uses the optional channel-specific OAuth client when configured", async () => {
   const env = { ...liveEnv, YT_TOKEN_CHAKRA_PUZZLE_CLIENT: "test-channel-client-json" };
   await runUpload(["--n", String(n)], env);

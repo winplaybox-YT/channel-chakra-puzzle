@@ -15,6 +15,10 @@ describe("voice gate", () => {
     expect(qaVoice(lines, [clip("hook.wav", 2.9, 0.1)], 20)).toEqual(["voice hook.wav: 0.10s long (min 0.3s)", "voice hurry.wav: no clip"]);
     expect(qaVoice(lines, [clip("hook.wav", 2.9), clip("hurry.wav", 9.4, 2, -91)], 20)[0]).toContain("silent");
   });
+  it("takes a lower floor for the marathon's quiet short lines, still failing silence", () => {
+    const quiet = [clip("hook.wav", 2.9, 2, -35.1), clip("hurry.wav", 9.4, 2, -91)];
+    expect(qaVoice(lines, quiet, 20, -45)).toEqual(["voice hurry.wav: mean -91.0 dB is silent (min -45 dB)"]);
+  });
   it("fails when a clip, after spacing, runs past the end of the video", () => {
     expect(qaVoice(lines, [clip("hook.wav", 2.9), clip("hurry.wav", 9.4, 12)], 20)).toEqual(["voice hurry.wav: ends at 21.40s, after the video (20.00s)"]);
   });

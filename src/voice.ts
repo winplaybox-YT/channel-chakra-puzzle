@@ -30,14 +30,14 @@ export function tempoToFit(clips: Clip[], videoSeconds: number, tail = 0.1): Map
   return out;
 }
 
-export function qaVoice(lines: VoiceLine[], clips: Clip[], videoSeconds: number): string[] {
+export function qaVoice(lines: VoiceLine[], clips: Clip[], videoSeconds: number, minDb = MIN_MEAN_DB): string[] {
   const out: string[] = [];
   const byFile = new Map(clips.map((c) => [c.file, c]));
   for (const l of lines) {
     const c = byFile.get(l.file);
     if (!c) { out.push(`voice ${l.file}: no clip`); continue; }
     if (!(c.dur >= MIN_SECONDS)) out.push(`voice ${l.file}: ${c.dur.toFixed(2)}s long (min ${MIN_SECONDS}s)`);
-    if (!(c.meanDb >= MIN_MEAN_DB)) out.push(`voice ${l.file}: mean ${c.meanDb.toFixed(1)} dB is silent (min ${MIN_MEAN_DB} dB)`);
+    if (!(c.meanDb >= minDb)) out.push(`voice ${l.file}: mean ${c.meanDb.toFixed(1)} dB is silent (min ${minDb} dB)`);
   }
   for (const c of spaceCues(clips)) {
     if (c.at + c.dur > videoSeconds + 0.05) out.push(`voice ${c.file}: ends at ${(c.at + c.dur).toFixed(2)}s, after the video (${videoSeconds.toFixed(2)}s)`);

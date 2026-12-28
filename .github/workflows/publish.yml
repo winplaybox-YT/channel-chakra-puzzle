@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       n: { description: "Post number (empty = whatever is due)", required: false }
+      channel: { description: "Channel of that post number", type: choice, options: [chakra-puzzle, chakra-marathon], default: chakra-puzzle }
 permissions:
   contents: read
 concurrency:
@@ -25,20 +26,23 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - id: due
         run: |
-          if [ -n "$N" ]; then echo "matrix={\"include\":[{\"n\":$N}]}" >> "$GITHUB_OUTPUT"; else echo "matrix=$(npm run -s due)" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$N" ]; then echo "matrix={\"include\":[{\"channel\":\"$CHANNEL\",\"n\":$N}]}" >> "$GITHUB_OUTPUT"; else echo "matrix=$(npm run -s due)" >> "$GITHUB_OUTPUT"; fi
         env:
           N: ${{ inputs.n }}
+          CHANNEL: ${{ inputs.channel }}
           PUBLISH_MODE: ${{ vars.PUBLISH_MODE || 'dry' }}
+          LIVE_CHANNELS: ${{ vars.LIVE_CHANNELS || 'chakra-puzzle' }}
   post:
     needs: plan
     if: needs.plan.outputs.matrix != '{"include":[]}'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       PUBLISH_MODE: ${{ vars.PUBLISH_MODE || 'dry' }}
+      CHANNEL: ${{ matrix.channel }}
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - uses: actions/checkout@v4
@@ -67,11 +71,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: python -m pip install --quiet edge-tts==7.4.2
-      - run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/post.ts --n "$N"'
+      - run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/post.ts --channel "$CHANNEL" --n "$N"'
         env: { N: "${{ matrix.n }}" }
       - name: Shared ledger (read-only, what an upload would do)
         if: env.PUBLISH_MODE != 'live'
-        run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/ledger.ts --n "$N"'
+        run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/ledger.ts --channel "$CHANNEL" --n "$N"'
         env:
           N: ${{ matrix.n }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -79,9 +83,10 @@ jobs:
           LEDGER_OPTIONAL: ${{ secrets.SUPABASE_URL == '' && '1' || '0' }}
       - name: Upload (live only)
         if: env.PUBLISH_MODE == 'live'
-        run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/upload.ts --n "$N"'
+        run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/upload.ts --channel "$CHANNEL" --n "$N"'
         env:
           N: ${{ matrix.n }}
+          LIVE_CHANNELS: ${{ vars.LIVE_CHANNELS || 'chakra-puzzle' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           YT_TOKEN_CHAKRA_PUZZLE: ${{ secrets.YT_TOKEN_CHAKRA_PUZZLE }}
@@ -89,7 +94,7 @@ jobs:
           YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
       - uses: actions/upload-artifact@v4
         with:
-          name: post-${{ matrix.n }}
+          name: ${{ matrix.channel }}-${{ matrix.n }}
           path: |
             output/*.mp4
             output/*.json

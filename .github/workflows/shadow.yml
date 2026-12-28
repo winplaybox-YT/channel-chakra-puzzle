@@ -1,5 +1,5 @@
 name: shadow
-# 7-day side-by-side gate: every evening, today's 3 posts from this repo must match the live Winplaybox/Remotion engine
+# 7-day side-by-side gate: every evening, today's posts from this repo (3 Shorts, plus the marathon on Mon/Wed/Fri) must match the live Winplaybox/Remotion engine
 # (meta, answer, props, voice lines, and 3 frames at SSIM >= 0.98). Results go to the `shadow` branch (shadow.json);
 # 7 passing days in a row passes the gate. Read-only against Remotion, uploads nothing.
 on:
@@ -15,7 +15,7 @@ jobs:
   # Read-only: live Remotion code runs here (npm ci), so no write token is present.
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - uses: actions/checkout@v4

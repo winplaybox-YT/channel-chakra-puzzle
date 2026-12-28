@@ -1,9 +1,8 @@
 import { ledgerRecord, uploadYouTube, type YouTubePostMeta } from "@winplaybox/video-core/publish";
-import { CHANNEL, meta } from "../src/channel";
+import { channelById } from "../src/channels";
 import { decide, ledgerEnabled, ledgerStatus, type SlotKey } from "../src/ledger";
-import { dateOfPost, slotOfPost, slotTimeISO } from "../src/schedule";
+import { dateOfPost, liveChannels, slotOfPost, slotTimeISO } from "../src/schedule";
 
-const tag = (n: number) => `post-${String(n).padStart(3, "0")}`;
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export async function runUpload(args = process.argv.slice(2), env = process.env): Promise<void> {
@@ -13,6 +12,10 @@ export async function runUpload(args = process.argv.slice(2), env = process.env)
     return;
   }
   if (mode !== "live") throw new Error(`PUBLISH_MODE=${mode}: expected dry or live`);
+
+  const c = args.indexOf("--channel");
+  const channel = channelById(c < 0 ? undefined : args[c + 1]);
+  if (!liveChannels(env).includes(channel.id)) throw new Error(`${channel.id} is not in LIVE_CHANNELS (still in shadow)`);
 
   const missing = [
     ...(!env.SUPABASE_URL ? ["SUPABASE_URL"] : []),
@@ -27,11 +30,11 @@ export async function runUpload(args = process.argv.slice(2), env = process.env)
 
   const index = args.indexOf("--n");
   const n = index < 0 ? NaN : Number(args[index + 1]);
-  if (!Number.isInteger(n) || n < 1) throw new Error("usage: scripts/upload.ts --n <post>");
+  if (!Number.isInteger(n) || n < 1) throw new Error("usage: scripts/upload.ts --n <post> [--channel <id>]");
 
-  const date = dateOfPost(n);
-  const slot = slotOfPost(n);
-  const key: SlotKey = { channel: CHANNEL.id, date, slot };
+  const date = dateOfPost(n, channel.calendar);
+  const slot = slotOfPost(n, channel.calendar);
+  const key: SlotKey = { channel: channel.id, date, slot };
   let rows;
   try {
     rows = await ledgerStatus([key], env);
@@ -45,7 +48,7 @@ export async function runUpload(args = process.argv.slice(2), env = process.env)
     return;
   }
 
-  const postMeta = meta(n);
+  const postMeta = channel.meta(n);
   const youtubeMeta: YouTubePostMeta = {
     title: postMeta.title,
     description: postMeta.description,
@@ -54,9 +57,9 @@ export async function runUpload(args = process.argv.slice(2), env = process.env)
     language: postMeta.language,
   };
   const youtubeId = await uploadYouTube({
-    video: `output/${tag(n)}.mp4`,
+    video: `output/${channel.tag(n)}.mp4`,
     meta: youtubeMeta,
-    publishAt: slotTimeISO(date, CHANNEL.slots[slot]!),
+    publishAt: slotTimeISO(date, channel.calendar.slots[slot]!),
     tokenJson: env.YT_TOKEN_CHAKRA_PUZZLE!,
     clientSecretJson: env.YT_TOKEN_CHAKRA_PUZZLE_CLIENT || env.YT_CLIENT_SECRET_JSON!,
   });
