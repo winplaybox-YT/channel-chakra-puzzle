@@ -18,6 +18,15 @@ export const CALENDARS = {
 } as const satisfies Record<string, Calendar>;
 export type ChannelId = keyof typeof CALENDARS;
 
+export function liveChannels(env: NodeJS.ProcessEnv = process.env): ChannelId[] {
+  const requested = (env.LIVE_CHANNELS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+  if (requested.length === 0) return ["chakra-puzzle"];
+  const unique = [...new Set(requested)];
+  const unknown = unique.filter((id) => !Object.prototype.hasOwnProperty.call(CALENDARS, id));
+  if (unknown.length) throw new Error(`LIVE_CHANNELS contains unknown channel(s): ${unknown.join(", ")}`);
+  return unique as ChannelId[];
+}
+
 export const isPostDay = (date: string, cal: Calendar = DAILY): boolean => !cal.weekdays || cal.weekdays.includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 
 export function dayNumber(date: string, cal: Calendar = DAILY): number {

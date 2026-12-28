@@ -8,6 +8,7 @@
 this channel while this repo renders and compares the same posts. YouTube uploads are gated by `PUBLISH_MODE`; keep it
 `dry` until seven consecutive shadow passes, then switch to `live`. To roll back, set the repository/org variable
 `PUBLISH_MODE=dry`.
+`LIVE_CHANNELS` gates live publishing per channel (comma-separated; defaults to `chakra-puzzle`).
 
 Live uploads require `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `YT_TOKEN_CHAKRA_PUZZLE`, plus either
 `YT_TOKEN_CHAKRA_PUZZLE_CLIENT` or `YT_CLIENT_SECRET_JSON`. Social fan-out remains with Remotion.

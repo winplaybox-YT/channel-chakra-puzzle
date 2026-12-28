@@ -1,7 +1,7 @@
 import { ledgerRecord, uploadYouTube, type YouTubePostMeta } from "@winplaybox/video-core/publish";
 import { channelById } from "../src/channels";
 import { decide, ledgerEnabled, ledgerStatus, type SlotKey } from "../src/ledger";
-import { dateOfPost, slotOfPost, slotTimeISO } from "../src/schedule";
+import { dateOfPost, liveChannels, slotOfPost, slotTimeISO } from "../src/schedule";
 
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
@@ -12,6 +12,10 @@ export async function runUpload(args = process.argv.slice(2), env = process.env)
     return;
   }
   if (mode !== "live") throw new Error(`PUBLISH_MODE=${mode}: expected dry or live`);
+
+  const c = args.indexOf("--channel");
+  const channel = channelById(c < 0 ? undefined : args[c + 1]);
+  if (!liveChannels(env).includes(channel.id)) throw new Error(`${channel.id} is not in LIVE_CHANNELS (still in shadow)`);
 
   const missing = [
     ...(!env.SUPABASE_URL ? ["SUPABASE_URL"] : []),
@@ -28,8 +32,6 @@ export async function runUpload(args = process.argv.slice(2), env = process.env)
   const n = index < 0 ? NaN : Number(args[index + 1]);
   if (!Number.isInteger(n) || n < 1) throw new Error("usage: scripts/upload.ts --n <post> [--channel <id>]");
 
-  const c = args.indexOf("--channel");
-  const channel = channelById(c < 0 ? undefined : args[c + 1]);
   const date = dateOfPost(n, channel.calendar);
   const slot = slotOfPost(n, channel.calendar);
   const key: SlotKey = { channel: channel.id, date, slot };

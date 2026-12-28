@@ -1,6 +1,6 @@
 import marathon from "./golden/marathon.json";
 import golden from "./golden/posts.json";
-import { CALENDARS, dateOfPost, dueSlots, postNumber, slotOfPost, slotTimeISO, SLOTS } from "../src/schedule";
+import { CALENDARS, dateOfPost, dueSlots, liveChannels, postNumber, slotOfPost, slotTimeISO, SLOTS } from "../src/schedule";
 import { lookFor } from "../src/looks";
 import { parseCell } from "../src/quiz";
 import { qaMeta, qaVideo } from "../src/qa";
@@ -54,6 +54,16 @@ test("live due window starts 150 min ahead and ends 210 min ahead", () => {
     { n: 68, date: "2026-11-30", slot: 1, publishAt: "2026-11-30T03:00:00.000Z" },
   ]);
   expect(dueSlots(Date.parse("2026-11-29T23:30:00Z"), 1, 150)).toEqual([]);
+});
+
+test("live channels default to chakra-puzzle and parse trimmed comma-separated ids", () => {
+  expect(liveChannels({})).toEqual(["chakra-puzzle"]);
+  expect(liveChannels({ LIVE_CHANNELS: " , " })).toEqual(["chakra-puzzle"]);
+  expect(liveChannels({ LIVE_CHANNELS: " chakra-puzzle, chakra-marathon " })).toEqual(["chakra-puzzle", "chakra-marathon"]);
+});
+
+test("live channels reject unknown ids", () => {
+  expect(() => liveChannels({ LIVE_CHANNELS: "chakra-puzzle,unknown" })).toThrow("unknown channel(s): unknown");
 });
 
 test("comment guesses", () => {

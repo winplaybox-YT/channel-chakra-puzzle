@@ -31,6 +31,7 @@ jobs:
           N: ${{ inputs.n }}
           CHANNEL: ${{ inputs.channel }}
           PUBLISH_MODE: ${{ vars.PUBLISH_MODE || 'dry' }}
+          LIVE_CHANNELS: ${{ vars.LIVE_CHANNELS || 'chakra-puzzle' }}
   post:
     needs: plan
     if: needs.plan.outputs.matrix != '{"include":[]}'
@@ -85,6 +86,7 @@ jobs:
         run: '[[ "$N" =~ ^[0-9]+$ ]] && npx tsx scripts/upload.ts --channel "$CHANNEL" --n "$N"'
         env:
           N: ${{ matrix.n }}
+          LIVE_CHANNELS: ${{ vars.LIVE_CHANNELS || 'chakra-puzzle' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           YT_TOKEN_CHAKRA_PUZZLE: ${{ secrets.YT_TOKEN_CHAKRA_PUZZLE }}
