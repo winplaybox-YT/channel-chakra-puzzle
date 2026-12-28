@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Renders the golden frames (posts 1/7/15/30) with this repo's props and fails if any frame's SSIM against the live
+# Renders the golden frames (Chakra Puzzle posts 1/7/15/30 = day<n>-*, marathon episodes 1/15 = marathon<n>-*) with this repo's props and fails if any frame's SSIM against the live
 # Winplaybox/Remotion engine is below 0.98. Needs the private packages (npm run private, or CI).
 # References: tests/golden/frames/ (rendered by the live engine on a dev box). With GOLDEN_LIVE=1 (default on CI) the
 # live engine at versions.json "remotion-live" renders them again on this machine, so Chrome/font differences between
@@ -25,11 +25,16 @@ if [ "${GOLDEN_LIVE:-${CI:-}}" = "1" ] || [ "${GOLDEN_LIVE:-${CI:-}}" = "true" ]
 fi
 fail=0
 for g in tests/golden/frames/*.png; do
-  name="$(basename "$g" .png)"; n="${name%%-*}"; n="${n#day}"; frame="${name##*-f}"
-  npx tsx -e "process.stdout.write(JSON.stringify(require('./src/channel').resolve($n)))" > "$out/props-$n.json"
-  npx remotion still "$out/bundle" ChakraPuzzle "$out/$name.png" --props="$out/props-$n.json" --frame="$frame" --log=error
+  name="$(basename "$g" .png)"; post="${name%%-*}"; frame="${name##*-f}"
+  case "$post" in
+    marathon*) n="${post#marathon}"; module=marathon; composition=ChakraMarathon ;;
+    *) n="${post#day}"; module=channel; composition=ChakraPuzzle ;;
+  esac
+  props="$out/props-$post.json"
+  npx tsx -e "process.stdout.write(JSON.stringify(require('./src/$module').resolve($n)))" > "$props"
+  npx remotion still "$out/bundle" "$composition" "$out/$name.png" --props="$props" --frame="$frame" --log=error
   if [ "$ref" != "tests/golden/frames" ]; then
-    (cd "$live" && npx remotion still "$out/live-bundle" ChakraPuzzle "$ref/$name.png" --props="$out/props-$n.json" --frame="$frame" --log=error)
+    (cd "$live" && npx remotion still "$out/live-bundle" "$composition" "$ref/$name.png" --props="$props" --frame="$frame" --log=error)
   fi
   g="$ref/$name.png"
   ssim="$(ffmpeg -i "$out/$name.png" -i "$g" -lavfi ssim -f null - 2>&1 | sed -n 's/.*All:\([0-9.]*\).*/\1/p' | tail -1)"

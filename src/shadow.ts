@@ -4,7 +4,7 @@ export const MIN_SSIM = 0.98;
 export const FIELDS = ["meta", "answer", "props", "voice"] as const;
 export type Snapshot = Record<(typeof FIELDS)[number], unknown>;
 
-export interface PostCheck { n: number; slot: number; differs: string[]; ssim: number[]; pass: boolean }
+export interface PostCheck { channel?: string; n: number; slot: number; differs: string[]; ssim: number[]; pass: boolean }
 /** `ranOn` is the IST date the check ran; only a check run on its own day counts, so backfills can't pass the gate. */
 export interface DayResult { date: string; ranOn: string; liveSha: string; posts: PostCheck[]; pass: boolean }
 

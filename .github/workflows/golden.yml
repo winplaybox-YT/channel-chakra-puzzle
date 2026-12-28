@@ -1,5 +1,5 @@
 name: golden
-# Golden-frame check: 12 frames of posts 1/7/15/30 must match the live engine's frames (SSIM >= 0.98).
+# Golden-frame check: 12 frames of posts 1/7/15/30 and 6 of marathon episodes 1/15 must match the live engine's frames (SSIM >= 0.98).
 on:
   schedule:
     - cron: "40 2 * * 1"

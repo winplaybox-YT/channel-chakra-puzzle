@@ -22,7 +22,11 @@ export const CHANNEL = {
 
 const PUZZLE_TAGS = ["puzzle", "brain teaser", "brain test", "odd one out", "iq test", "focus test", "shorts"];
 
-export interface PostMeta { title: string; description: string; tags: string[]; caption: string; language: string; categoryId: string }
+export interface PostMeta {
+  title: string; description: string; tags: string[]; caption: string; language: string; categoryId: string;
+  /** Long videos: the slice of the video that becomes the Instagram / Facebook teaser. */
+  teaser?: { start: number; length: number; banner: string };
+}
 
 /** Render props for post n, with its channel look. */
 export function resolve(n: number): OddOrbit {

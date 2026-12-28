@@ -1,20 +1,22 @@
 /**
- * Dry ledger check: npx tsx scripts/ledger.ts --n 70
+ * Dry ledger check: npx tsx scripts/ledger.ts --n 70 [--channel chakra-marathon]
  * Reads the shared ledger for post n's slot and prints what an upload would do (skip if live already posted it).
- * Writes output/post-NNN.ledger.json. Fails if the ledger can't be read or disagrees on the post number; without
+ * Writes output/<post>.ledger.json. Fails if the ledger can't be read or disagrees on the post number; without
  * SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY it fails too, unless LEDGER_OPTIONAL=1.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { CHANNEL } from "../src/channel";
+import { channelById } from "../src/channels";
 import { decide, ledgerEnabled, ledgerStatus, type SlotKey } from "../src/ledger";
 import { dateOfPost, slotOfPost } from "../src/schedule";
 
 const i = process.argv.indexOf("--n");
 const n = Number(process.argv[i + 1]);
-if (i < 0 || !Number.isInteger(n) || n < 1) throw new Error("usage: scripts/ledger.ts --n <post>");
-const key: SlotKey = { channel: CHANNEL.id, date: dateOfPost(n), slot: slotOfPost(n) };
-const tag = `post-${String(n).padStart(3, "0")}`;
+if (i < 0 || !Number.isInteger(n) || n < 1) throw new Error("usage: scripts/ledger.ts --n <post> [--channel <id>]");
+const c = process.argv.indexOf("--channel");
+const channel = channelById(c < 0 ? undefined : process.argv[c + 1]);
+const key: SlotKey = { channel: channel.id, date: dateOfPost(n, channel.calendar), slot: slotOfPost(n, channel.calendar) };
+const tag = channel.tag(n);
 
 async function main() {
   if (!ledgerEnabled()) {
